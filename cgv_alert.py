@@ -84,7 +84,25 @@ def log(msg: str) -> None:
 # ---------------------------------------------------------------------------
 # CGV 조회
 # ---------------------------------------------------------------------------
+_warmed_up = False
+
+
+def warm_up() -> None:
+    """사람이 사이트에 들어온 것처럼 예매 페이지를 먼저 열어 쿠키를 받아 둠"""
+    global _warmed_up
+    if _warmed_up:
+        return
+    _warmed_up = True
+    for url in (BASE + "/", "https://cgv.co.kr/cnm/movieBook/cinema"):
+        try:
+            session.get(url, timeout=15, headers={"Accept": "text/html,application/xhtml+xml,*/*;q=0.8"})
+            time.sleep(1)
+        except Exception:
+            pass
+
+
 def cgv_get(path: str, **params):
+    warm_up()
     params = {"coCd": "A420", **params}
     for attempt in range(3):
         try:
