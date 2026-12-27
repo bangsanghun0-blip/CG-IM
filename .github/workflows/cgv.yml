@@ -1,0 +1,53 @@
+# GitHub 저장소에 .github/workflows/cgv.yml 이라는 이름으로 넣으세요.
+name: CGV 대전 IMAX 알리미
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"   # 5분마다 (GitHub 사정에 따라 몇 분씩 늦어질 수 있음)
+  workflow_dispatch:         # Actions 탭에서 직접 실행하는 버튼
+    inputs:
+      test:
+        description: "디스코드 테스트 메시지만 보내기"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write            # state.json(이미 알린 회차 기록)을 저장소에 저장하기 위해 필요
+
+concurrency:
+  group: cgv-alert
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 준비
+        run: pip install curl_cffi
+
+      - name: 디스코드 테스트
+        if: ${{ inputs.test }}
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: python cgv_alert.py --test
+
+      - name: IMAX 새 일정 확인
+        if: ${{ !inputs.test }}
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: python cgv_alert.py --once
+
+      - name: 기록 저장
+        if: ${{ !inputs.test }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state.json
+          git diff --cached --quiet || (git commit -m "update state" && git push)
